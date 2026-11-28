@@ -1,4 +1,4 @@
-# Buzz Toolkit 0.1.6-beta.2
+# Buzz Toolkit 0.1.6-beta.3
 
 Make your own quiz packs for **Buzz! Quiz World** (PS3, BCES00645) and host your own Buzz! online
 server, for playing on RPCS3 or a modded PS3.
@@ -231,6 +231,9 @@ automatically, so it takes about 2 hours rather than 1.
 
 Times measured on an RTX 3060 (12 GB). Faster cards are quicker. Without an NVIDIA card, see below.
 
+**After training**, check and fix individual words with the voice report, `say` and the
+pronunciation list: see [Improving how the voice says words](#improving-how-the-voice-says-words).
+
 ### Try it first: `--preview`
 Add `--preview` to the training command before the real run. It prepares about 500 disc lines,
 trains briefly and writes `<scratch folder>\preview\samples\`: five questions the trainer never
@@ -284,19 +287,197 @@ A trained Croatian voice is about as clear as the real host. A trained Czech voi
 the host, but a native speaker will still notice some words. Other languages use the engine's own
 pronunciation and haven't been measured yet.
 
-### Fixing words that come out wrong
+### Improving how the voice says words
 
-The voice reads the question as written, so these help in every language:
+A trained voice learned from the real host reading the questions on your disc. Words the host said
+often come out well. Words he never said, and letters with accents he rarely read (`ê`, `ë`, `è`,
+Greek stress marks and so on), have to be guessed from spelling, and that is where most mistakes
+come from. The toolkit has three tools for finding and fixing them. **None of them needs you to
+train again**, and none of them sends anything off your PC.
 
-* **Abbreviations** (`e.g.`, `km`, `např.`, `tzv.`) are not expanded. Write them out.
-* **Ordinals and Roman numerals** (`1.`, `Karel IV.`, `Henry VIII`) are read as plain numbers or
-  letters. Write them as words (`Karel Čtvrtý`).
-* **Plain numbers** are fine. Czech and Croatian numbers, decimals (`3,5`) and percentages are
-  written out for you. In other languages, write a number as words if it sounds wrong.
-* **Foreign names** are read with the pack language's rules. Spell them the way they should sound
-  (see below).
+| Tool | What it does | Where |
+|---|---|---|
+| **Voice report** | Shows what the voice learned from and where it is weak | Studio button, or a command |
+| **`say`** | Plays a word as the voice says it, next to the real host | A command |
+| **Pronunciation list** | A text file that changes what the voice reads | Studio button opens it |
 
-For words that keep coming out wrong, add them to the pack's `pack.json` (in
+The usual routine: read the report, listen to the words it points at, fix the wrong ones in the
+list, listen again, then generate your pack.
+
+**Before you start.** The commands below are typed in a Command Prompt opened in the toolkit folder:
+click the folder's address bar, type `cmd` and press Enter. On an AMD PC, type `tools\clone_venv_amd`
+wherever it says `tools\clone_venv`. Replace `GRC` with your pack language code: `GBR` English, `ESP`
+Spanish, `PRT` Portuguese, `FRA` French, `DEU` German, `ITA` Italian, `NLD` Dutch, `POL` Polish,
+`RUS` Russian, `GRC` Greek, `CZE` Czech, `CRO` Croatian.
+
+#### Step 1: Read the voice report
+
+In Buzz Pack Studio, the host voice box lists your voices. Press **Voice report** next to a trained
+voice and the report opens in your text editor. It is also made at the end of every training run.
+From a Command Prompt:
+
+    tools\clone_venv\Scripts\python.exe -m voice_trainer.report --voice GRC
+
+The report is saved as `voice_models\<voice>\VOICE_REPORT.txt`. It is plain text with no audio, so
+it is safe to send to someone helping you. A shortened example from an English voice:
+
+```
+TRAINING
+  Real host clips learned from     9645  (10.8 h of speech; 3664 other clips filtered out)
+  ...with exact text               6887  (questions: the only lines that teach pronunciation)
+
+SCORES  (12 held-out questions the training never saw)
+  Sounds like the host            99.1%  of how alike two real host clips are (untrained 93.9%)
+  Words misheard                  11.0%  by speech recognition (untrained 10.9%)
+
+LETTERS WITH ACCENTS OR MARKS  (training lines containing each; thin = under 20)
+  è      1 training lines      0 of your pack lines   thin        oxygène
+  ê      1 training lines      0 of your pack lines   thin        fête
+  ñ      3 training lines      1 of your pack lines   thin        señors, niña, españa
+
+WORDS IN YOUR PACKS THE HOST NEVER SAID  (3 Studio projects in GBR)
+  834 of 2145 different words. ...
+  nba (8)            sacramento (7)     ny (7)             cincinnati (6)
+
+WHERE TO IMPROVE
+  1. Your packs use letters the host rarely or never said in training: á ó ñ. ...
+```
+
+What each part tells you:
+
+* **Training:** how much of the real host the voice learned from, and how many training steps it
+  had, compared with the `standard` and `best` presets. Only question lines (the ones with their
+  exact text on the disc) teach pronunciation. A few thousand of them is normal.
+* **Scores**, measured on 12 questions the training never saw:
+  * *Sounds like the host*: 100% means as alike as two real host recordings.
+  * *Words misheard*: the share of words speech recognition gets wrong. Even the real host isn't
+    at 0% (see [How accurate is it?](#how-accurate-is-it)).
+
+  Speech recognition hears words, not stress. A word stressed on the wrong syllable still counts as
+  right, so use your ears and the next two sections for that.
+* **Letters with accents or marks:** every accented letter in your training text or your packs,
+  with the number of training lines that contain it. **thin** (under 20) or **NEVER HEARD** means
+  the voice has few or no examples of that sound, so words with it are the first to check. The
+  example words on the right show where the host did say it, if you want to hear the real thing.
+* **Words in your packs the host never said:** every word in your Studio projects of that language
+  that never appears in a training line, the most used first. Words marked `*` contain an accented
+  letter. These are the words the voice is most likely to get wrong. Many will be fine, so listen
+  before changing anything.
+* **Numbers and your pronunciation list:** whether numbers are read as digits or spelled out, how
+  many lines contain numbers, how many entries your list has, and any line in it that could not be
+  read (`PROBLEM: GRC.txt line 4: ...`).
+* **Where to improve:** your next steps, worked out from everything above.
+
+#### Step 2: Listen to a word with `say`
+
+    tools\clone_venv\Scripts\python.exe -m voice_trainer.say --lang GRC "Αθήνα" "2024" --real
+
+After loading the voice (about a minute), it writes one folder per word, then opens them:
+
+    voice_models\buzz_host_GRC\say\αθήνα\take1.wav, take2.wav, take3.wav
+                                         real_1.flac ... and real.txt   (with --real)
+
+* **Take 1 is what a pack gets.** Takes 2 and 3 show how steady the voice is. If they sound very
+  different, the voice is unsure of the word, and a list entry (step 3) will steady it.
+* **`--real`** also copies up to three clips of the **real host** saying that word, from your own
+  training folder, with their text in `real.txt`. For a single letter (`--real "ë"`) it finds lines
+  that contain the letter. If the host never said the word, it tells you.
+* **`--show`** prints only the text the voice will be given after your pronunciation list. It
+  doesn't make audio and is instant, so use it to check an edit.
+* **`--file my_words.txt`** reads one word or line per line. Keep the words that gave you trouble in
+  a file like this and run it after every change, so a fix for one word doesn't quietly break
+  another.
+* `--takes 1` makes one take instead of three, and `--no-open` doesn't open the folder.
+
+Put words with spaces or accents in quotes, as above.
+
+#### Step 3: Fix it in the pronunciation list
+
+Press **Pronunciation** next to the voice in the Studio. The first time, this creates
+`pronunciation\<LANG>.txt` (for example `pronunciation\GRC.txt`) from the example file and opens it.
+Without the Studio, copy `pronunciation\_EXAMPLE.txt` and rename the copy to your language code.
+
+Edit it in Notepad and save it as **UTF-8**, which is Notepad's default. A list looks like this:
+
+```
+# Anything after # is a note and is ignored.
+numbers = words
+
+[words]
+2024 = δύο χιλιάδες είκοσι τέσσερα
+Mallorca = Majorka
+Francia = Fránsia
+
+[letters]
+ë = e
+```
+
+There are three kinds of line:
+
+* **`[words]`: a word or phrase, `=`, and what the voice should read instead.** This is the one to
+  use most.
+  * It matches whole words only (`cat` does not change `category`) and phrases as written.
+    Capitals don't matter, and a capital first letter is kept.
+  * **Wrong stress:** write the word with the accent mark on the syllable you want stressed.
+  * **Foreign names:** spell them the way they sound in your language (`Mallorca = Majorka`).
+  * **Numbers:** write one out exactly (`2024 = ...`). This always wins over `numbers =`.
+  * **Abbreviations:** `km = kilometres`.
+  * For Czech and Croatian, write the replacement in Czech or Croatian spelling. The toolkit's
+    Polish respelling is applied after your list.
+* **`[letters]`: a letter (or group of letters), `=`, and what to use instead, everywhere inside
+  words.** For example `ë = e` makes every `ë` read as a plain `e`. It is strong and changes every
+  word that contains the letter, so use it only when a letter is wrong in every word. Try a
+  `[words]` line first.
+* **`numbers = words`** spells digits out before they are read (`2024` becomes words in your
+  language, and decimals and percentages get the right words). **`numbers = digits`** leaves them
+  as digits. Words are the default for Greek, Czech and Croatian. For other languages, turn it on if
+  years or prices sound wrong.
+
+The rules apply in this order: `[words]` first, then numbers, then `[letters]`. A `[words]` line
+therefore sees the text exactly as it appears in the question.
+
+**Check, listen, generate:**
+1. Save the file. There is no need to restart anything.
+2. Check the text: `tools\clone_venv\Scripts\python.exe -m voice_trainer.say --lang GRC --show "your word"`
+3. Listen: the same command without `--show`.
+4. In the Studio, press **Generate** on your pack. Only the lines your edit changes are voiced again;
+   the rest come from the cache, so this is quick.
+
+**If an edit seems to do nothing:**
+* Run `say --show` with the word. If the printed text hasn't changed, the line didn't match: check
+  the spelling, and that the line is under `[words]` (not `[letters]`) and contains an `=`.
+* Run the voice report and look for `PROBLEM:` lines. `say` prints them too.
+* Make sure the file is named with the language code (`GRC.txt`, not `GRC.txt.txt`: switch on
+  *File name extensions* in File Explorer's View menu to see the real name) and is in the
+  `pronunciation` folder.
+* A word containing `#` can't be listed, because `#` starts a note.
+
+**Your list is yours.** Toolkit updates never replace `pronunciation\<LANG>.txt`; only
+`_EXAMPLE.txt` is shipped. Back it up with your projects. It is plain text, so you can share it with
+other people voicing the same language. They copy it into their own `pronunciation` folder.
+
+#### Step 4 (optional): train on the corrected text
+
+The list already applies every time a pack is voiced, so this step is optional. After many entries,
+or after turning `numbers = words` on, you can also train the voice on the corrected text. It then
+learns those words, rather than being corrected each time. Run your usual training command, with the
+same `--work` folder, and add `--retext`:
+
+    tools\clone_venv\Scripts\python.exe -m voice_trainer.run --disc "<extracted game folder>" --work <same scratch folder> --lang GRC --name buzz_host_GRC --retext
+
+This redoes the training text with your current list (minutes, not hours). Then it retrains only
+the delivery part (t3), the part that reads text. The voice itself (s3gen) is kept, so it is much quicker than the first
+training. It needs the training folder from the original run.
+
+* With the same `--name`, the new voice replaces the old one, and the old delivery training is kept
+  in your scratch folder as `models	3_lora.prev`.
+* To keep the old voice and compare the two, give a new `--name` (as in
+  [Training a voice further](#training-a-voice-further)). The voice report tells you when this is worth doing: its
+*Training text* line says "made with older rules" once your list has changed since training.
+
+#### Fixes for one pack only
+
+To fix a word in **one pack only**, add the fix to that pack's `pack.json` (in
 `content\projects\<pack>\`), inside `"voice"`. Close the app before editing it.
 
 ```json
@@ -313,6 +494,20 @@ For words that keep coming out wrong, add them to the pack's `pack.json` (in
   appears on screen, in capitals.
 * Only lines whose text changed are made again on the next Generate. The rest come from the cache.
 
+#### Things the voice reads as written
+
+These apply in every language. Fix them in the question, or with a `[words]` line:
+* **Abbreviations** (`e.g.`, `km`, `např.`, `tzv.`) are not expanded.
+* **Ordinals and Roman numerals** (`1.`, `19ος`, `Karel IV.`, `Henry VIII`) are read as plain
+  numbers or letters, or left as written. Write them as words (`Karel Čtvrtý`).
+* **Plain numbers** are fine. Greek, Czech and Croatian numbers, decimals (`3,5`) and percentages
+  are written out for you, and other languages can turn this on with `numbers = words`.
+* **Consistency:** each line is made the same way every time it is generated. Training again changes
+  every line, including ones that were fine, so after a retrain, run your `say --file` test list
+  again.
+
+The full guide, with more detail on each tool, is [PRONUNCIATION.md](PRONUNCIATION.md).
+
 ### Training a voice further
 
 Training runs in stages and skips any stage that has already finished, so running the same command
@@ -326,7 +521,9 @@ trained voice, add `--retrain-t3` and a step count:
 * The previous delivery training is kept in your scratch folder as `models\t3_lora.prev`.
 * **Expect small gains.** In our tests Czech stopped improving after about 1,000 steps, and
   Croatian after about 1,500. More steps mostly cost time. A wrong word is usually quicker to fix
-  with `pronounce` than with more training.
+  with the pronunciation list than with more training.
+* After a run that changed the training text (`--retext`, see
+  [Step 4](#step-4-optional-train-on-the-corrected-text)), run your `say --file` test list again.
 * To start completely afresh, delete the scratch folder.
 
 ## Online server

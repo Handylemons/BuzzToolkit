@@ -1,3 +1,118 @@
+# Buzz Toolkit 0.1.6-beta.3 (beta)
+
+**Fix how the host voice says words without retraining, and see where a voice is thin.** This beta
+adds a pronunciation list for each language, a voice report that shows what a trained voice learned
+from, and a command to hear any word. Greek numbers are now read in full.
+
+Updating needs no retraining. Voices you already trained and lines already voiced are kept as they
+are. A step-by-step guide is in the README, under **Host voice > Improving how the voice says
+words**, and **PRONUNCIATION.md** has more detail on each tool.
+
+## What's new
+* **Pronunciation lists.** One plain text file per language that changes what the host voice is
+  given to read: words, letters and numbers. Edits apply on the next Generate, and only the lines
+  they change are voiced again.
+* **Voice report.** Shows how much of the real host a voice learned from, how close it sounds, which
+  accented letters it rarely heard, and which words in your packs the host never said.
+* **`voice_trainer.say`.** Plays a word or line in three takes, next to clips of the real host
+  saying it.
+* **Greek numbers are read in full**: `2024` becomes «δύο χιλιάδες είκοσι τέσσερα», including
+  decimals (κόμμα), percentages (τοις εκατό) and `1.000`-style thousands. Other languages can switch
+  this on with `numbers = words`.
+* **`--retext`** (optional) retrains the voice on your corrected text.
+* **Fixed:** after stopping a `--retrain-t3` or `--retrain-s3gen` run, running the same command again
+  started that stage over. It now carries on.
+* **Fixed:** decimals with a leading zero (`3,05`) were read as "three point five" in Czech and
+  Croatian.
+
+## How to use it
+Commands are run from the toolkit folder. On an AMD PC, use `tools\clone_venv_amd` instead of
+`tools\clone_venv`.
+
+**1. Find the weak spots.** In Buzz Pack Studio, press **Voice report** next to a trained voice. Or:
+
+    tools\clone_venv\Scripts\python.exe -m voice_trainer.report --voice GRC
+
+It is saved as `voice_models\<voice>\VOICE_REPORT.txt` (the Studio button opens it).
+Start with two sections:
+* **Letters with accents or marks**: **thin** (under 20 training lines) or **NEVER HEARD** marks a
+  sound the voice has few or no examples of.
+* **Words in your packs the host never said**: listen to these first. Words marked `*` contain an
+  accented letter.
+
+**2. Listen to a word.**
+
+    tools\clone_venv\Scripts\python.exe -m voice_trainer.say --lang GRC "Αθήνα" "2024" --real
+
+This writes three takes (`take1.wav` to `take3.wav`) to `voice_models\<voice>\say\<word>\` and opens
+the folder. Take 1 is what a pack gets. With `--real`, it also copies up to three clips of the real
+host saying the word, from your own training folder. If the takes sound very different, the voice
+is unsure of the word. Keep the words that give you trouble in a text file, one per line, and re-run
+them after every change with `--file my_words.txt`.
+
+**3. Fix it.** Press **Pronunciation** next to the voice. The first time, this creates
+`pronunciation\<LANG>.txt` (for example `GRC.txt`) and opens it in your text editor. Save it as UTF-8,
+which is Notepad's default.
+
+```
+# notes start with #
+numbers = words
+
+[words]
+2024 = δύο χιλιάδες είκοσι τέσσερα
+Mallorca = Majorka
+
+[letters]
+ë = e
+```
+
+* **`[words]`**: a whole word or phrase = what to read instead. Capitals don't matter, and a capital
+  first letter is kept. Move the accent mark to the syllable you want stressed, spell a foreign name
+  the way it sounds, or write a number out exactly.
+* **`[letters]`**: a letter = what to read it as, everywhere inside words. Use it only when a letter
+  is wrong in every word; a `[words]` line is safer.
+* **`numbers = words`** or **`numbers = digits`**. Words are the default for Greek, Czech and
+  Croatian. A `[words]` line for a specific number always wins.
+
+Rules apply in this order: words, then numbers, then letters. To check an edit instantly, without
+generating audio, run `say` with `--show`: it prints the text the voice will be given. Then press
+**Generate** on your pack again.
+
+**4. Optional: train on the corrected text.** Your list already applies every time a pack is voiced.
+After many entries, or after switching `numbers = words` on, you can also train the voice on the
+corrected text. Run your usual training command with `--retext` added:
+
+    tools\clone_venv\Scripts\python.exe -m voice_trainer.run --disc "..." --work "..." --lang GRC --retext
+
+This redoes the training text in minutes and retrains only the part that reads text (t3). The voice
+itself (s3gen) is kept. The voice report says when this is worth doing.
+
+## The files
+| File | What it is | Shipped? |
+|---|---|---|
+| `pronunciation\<LANG>.txt` | Your list for one language | No. Yours; updates never touch it |
+| `pronunciation\_EXAMPLE.txt` | Template with the instructions in it | Yes, replaced on update |
+| `voice_models\<voice>\VOICE_REPORT.txt` | The voice report (text only) | No. Made on your PC |
+| `voice_models\<voice>\say\` | Takes from `say` | No. Made on your PC |
+| `PRONUNCIATION.md` | The full guide | Yes |
+
+Language codes are the pack language codes: `GRC` Greek, `CRO` Croatian, `CZE` Czech, `ESP` Spanish,
+`GBR` English, and so on. Back your lists up with your projects. They are plain text, so you can
+share them with other people voicing the same language.
+
+## Greek testers: please check
+* Numbers: years, prices and percentages in your questions.
+* Send the **voice report** (`VOICE_REPORT.txt`, text only, no audio) and a short list of the words
+  that still sound wrong.
+
+## Known limits
+* Ordinals are not spelled out. In Greek, `19ος` is left as written, as before; in Croatian, `2008.`
+  is read as a plain number. Add a `[words]` line for the ones that sound wrong.
+* The voice report and `say --real` need the voice's training folder on the same PC.
+* Speech recognition checks words, not stress, so the report's "words misheard" score doesn't catch
+  an accent on the wrong syllable. Listen for that.
+* Greek lines that contain numbers are voiced again once, on the first Generate after updating.
+
 # Buzz Toolkit 0.1.6-beta.2 (beta)
 
 **Fixes silent packs from Buzz Pack Studio, and is the second beta of voice training without an

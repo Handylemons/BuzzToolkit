@@ -73,12 +73,40 @@ def extract(model, wav24, text):
     item = {"tokens": tok.short().cpu(), "mel": mel.half().cpu(), "xvec": xvec.float().cpu(),
             "ve": torch.from_numpy(np.asarray(ve)).float()}
     if text:
-        if getattr(model, "buzz_iso", "en") == "en":
-            item["text"] = model.tokenizer.text_to_tokens(norm_text(text))[0].short().cpu()
-        else:                    # tokenised exactly as buzz_tts_clone.generate will at inference
-            t, tag = buzz_respell.prepare(norm_text(text), model.buzz_iso)
-            item["text"] = model.tokenizer.text_to_tokens(t, language_id=tag)[0].short().cpu()
+        item["text"] = text_tokens(model, text)
     return item
+
+
+def text_tokens(model, text):
+    """Tokenised exactly as buzz_tts_clone.generate will at inference (pronunciation list included)."""
+    iso = getattr(model, "buzz_iso", "en")
+    t, tag = buzz_respell.prepare(norm_text(text), iso)
+    if iso == "en":
+        return model.tokenizer.text_to_tokens(t)[0].short().cpu()
+    return model.tokenizer.text_to_tokens(t, language_id=tag)[0].short().cpu()
+
+
+def retext(work):
+    """Re-tokenise the training text of every prepared clip with the current pronunciation list and
+    number spelling (minutes, not the hours of a full features run). Returns how many changed."""
+    model = load_model(work_lang(work)[1])
+    changed = total = 0
+    for f in sorted(glob.glob(os.path.join(work, "features", "shard_*.pt"))):
+        items, dirty = torch.load(f), False
+        for it in items:
+            if "text" in it and it.get("raw_text"):
+                total += 1
+                new = text_tokens(model, it["raw_text"])
+                if not torch.equal(new, it["text"]):
+                    it["text"], dirty = new, True
+                    changed += 1
+        if dirty:
+            torch.save(items, f + ".tmp")
+            os.replace(f + ".tmp", f)
+    print("training text: %d of %d clips changed by the pronunciation list / numbers" % (changed, total), flush=True)
+    import buzz_pronounce
+    buzz_pronounce.stamp_training_text(work, work_lang(work)[1])
+    return changed
 
 
 def main(work, limit=0):
@@ -116,6 +144,10 @@ def main(work, limit=0):
             print("  %d/%d  %.2f s/clip" % (i + 1, len(todo), (time.time() - t0) / (i + 1)), flush=True)
     if todo:
         record_speed(work, "features_s_per_clip", round((time.time() - t0) / len(todo), 3), str(model.device).split(":")[0])
+        import buzz_pronounce    # which pronunciation rules the training text was made with (voice report)
+        iso, stamp = work_lang(work)[1], os.path.join(work, "text_rules.json")
+        old = json.load(open(stamp)).get("fingerprint") if os.path.exists(stamp) else None
+        buzz_pronounce.stamp_training_text(work, iso, mixed=bool(done) and old != buzz_pronounce.fingerprint(iso))
     speakers(work)
     if not limit and len(done) + len(todo) >= len(man):
         open(os.path.join(work, "features.done"), "w").write("%d clips" % len(man))
@@ -144,5 +176,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--work", required=True)
     ap.add_argument("--limit", type=int, default=0, help="preview: only this many clips (reused by the full run)")
+    ap.add_argument("--retext", action="store_true", help="only redo the training text (after editing a pronunciation list)")
     a = ap.parse_args()
-    main(a.work, a.limit)
+    retext(a.work) if a.retext else main(a.work, a.limit)

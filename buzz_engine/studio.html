@@ -57,6 +57,7 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .btn:hover{background:var(--soft)}
 .btn.primary{background:var(--ink);color:var(--panel);border-color:var(--ink)}
 .btn.small{padding:4px 10px;font-size:.85rem}
+.voicerow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
 .btn.go{background:var(--red);color:var(--red-ink);border:0;padding:14px 30px;font-size:1.1rem;border-radius:999px;box-shadow:0 4px 0 #7e1020}
 .btn.go:active{transform:translateY(3px);box-shadow:0 1px 0 #7e1020}
 .btn.go:disabled{opacity:.55;cursor:progress}
@@ -177,7 +178,13 @@ function renderSide(){
   $("#keysbox").innerHTML = S.keys_ready ? `<span class="pill ok">Game keys read from your EBOOT</span>` :
     `<label class="f">Your decrypted EBOOT (.elf)<input type="text" id="ebootk" placeholder="RPCS3: Utilities → Decrypt PS3 Binaries"></label><button class="btn small" id="keysbtn">Read game keys</button><div class="muted" style="font-size:.8rem">Needed once: packs are encrypted with the game's own key, which the toolkit doesn't ship.</div>`;
   const kb = $("#keysbtn"); if(kb) kb.onclick = async()=>{ S = await api("/api/keys",{eboot:$("#ebootk").value.trim()}); renderSide(); toast("Game keys read"); };
-  $("#voicebox").innerHTML = "Host voices: " + (S.voices.length ? S.voices.map(v=>`${esc(v.lang)}${v.trained?" (trained)":""}`).join(", ") : "none yet");
+  $("#voicebox").innerHTML = "Host voices: " + (S.voices.length ? S.voices.map(v=>
+    `<div class="voicerow">${esc(v.lang)}${v.trained?" (trained)":""}
+       <button class="btn small" data-vop="pronunciation" data-lang="${esc(v.lang)}" data-name="${esc(v.name)}" title="Words and letters the voice should say differently, and number spelling. Opens in your text editor; changes apply to the next pack you generate.">Pronunciation</button>
+       ${v.trained?`<button class="btn small" data-vop="report" data-lang="${esc(v.lang)}" data-name="${esc(v.name)}" title="What this voice learned from, its scores, and where it is thin">Voice report</button>`:""}</div>`).join("") : "none yet");
+  $("#voicebox").querySelectorAll("[data-vop]").forEach(b=> b.onclick = async()=>{
+    await api("/api/voice",{op:b.dataset.vop, lang:b.dataset.lang, name:b.dataset.name});
+    toast(b.dataset.vop==="report" ? "Voice report opened" : "Pronunciation list opened: save it, then generate again"); });
 }
 $("#saverpcs3").onclick = async()=>{ S = await api("/api/settings",{rpcs3:$("#rpcs3").value.trim()}); renderSide(); toast("RPCS3 folder saved"); };
 $("#newform").onsubmit = async e=>{ e.preventDefault(); const t=$("#newtitle").value.trim(); if(!t) return;

@@ -57,8 +57,8 @@ def generate(model, text, opts, take=0):
         # Czech/Croatian are not Chatterbox languages: spoken through Polish after respelling
         text, tag = buzz_respell.prepare(text, model.buzz_lang)
         wav = model.generate(text, language_id=tag, **kw)
-    else:
-        wav = model.generate(text, **kw)
+    else:                        # English: only the user's pronunciation list (pronunciation/GBR.txt)
+        wav = model.generate(buzz_respell.prepare(text, "en")[0], **kw)
     return wav.squeeze(0).detach().cpu().numpy()
 
 

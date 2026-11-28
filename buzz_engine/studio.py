@@ -419,6 +419,29 @@ def act_catalog(a):
     return {"published": online.published()}
 
 
+def act_voice(a):
+    """Host-voice tools. op "pronunciation": open this language's pronunciation list in the text editor
+    (made from pronunciation/_EXAMPLE.txt the first time); op "report": write and open VOICE_REPORT.txt."""
+    import buzz_pronounce
+    lang = str(a.get("lang", "")).upper()
+    if lang not in buzz_pronounce.ISO:
+        raise ValueError("unknown language " + lang)
+    if a.get("op") == "pronunciation":
+        p = buzz_pronounce.path_for(lang)
+        if not os.path.exists(p):
+            os.makedirs(buzz_pronounce.FOLDER, exist_ok=True)
+            example = open(os.path.join(buzz_pronounce.FOLDER, "_EXAMPLE.txt"), encoding="utf-8").read()
+            with open(p, "w", encoding="utf-8") as f:
+                f.write("# Pronunciation list for %s (%s) - this file is yours; updates never replace it.\n\n%s"
+                        % (build_pack.LANGUAGES.get(lang, {}).get("name", lang), lang, example))
+        os.startfile(p)
+        return {"path": p}
+    from voice_trainer import report
+    path, _ = report.main(a.get("name") or lang)
+    os.startfile(path)
+    return {"path": path}
+
+
 def act_setup_pc(a):
     r = settings().get("rpcs3")
     if not r:
@@ -430,7 +453,7 @@ ACTIONS = {"new": act_new, "save": act_save, "import": act_import, "add": act_ad
            "generate": act_generate, "install": act_install, "settings": act_settings, "hook": act_hook,
            "open": act_open, "opentdb": act_opentdb, "publish": act_publish, "server": act_server,
            "catalog": act_catalog, "setup_pc": act_setup_pc, "keys": act_keys, "ffmpeg": act_ffmpeg,
-           "update": act_update, "buzzers": act_buzzers}
+           "update": act_update, "buzzers": act_buzzers, "voice": act_voice}
 
 
 class Handler(BaseHTTPRequestHandler):

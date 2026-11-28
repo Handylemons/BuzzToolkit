@@ -94,7 +94,11 @@ def _cache_paths(texts, voice, speed, clone_opts):
         extra = json.dumps([hashlib.sha1(open(ref, "rb").read()).hexdigest(), sorted(opts.items()),
                             _model_sig(opts.get("model"))])
     tag = os.path.basename(name).replace(".wav", "")
-    return [os.path.join(CACHE, "%s_%s_%s.wav" % (backend, tag, _key(t, voice, speed, extra))) for t in texts], opts, ref
+    keys = list(texts)
+    if backend == "clone":       # pronunciation/<LANG>.txt edits re-voice exactly the lines they change
+        import buzz_pronounce
+        keys = [t + ("|" + s if s else "") for t in texts for s in [buzz_pronounce.cache_suffix(t, opts.get("lang"))]]
+    return [os.path.join(CACHE, "%s_%s_%s.wav" % (backend, tag, _key(k, voice, speed, extra))) for k in keys], opts, ref
 
 
 def _model_sig(model):

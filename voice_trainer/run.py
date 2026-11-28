@@ -29,6 +29,9 @@ Steps (stop any time - running the same command again carries on; training saves
   4 t3        LoRA fine-tune the delivery (cadence)   -> <work>/models/t3_lora/
   5 export    voice_models/<name>/ = weights + reference.wav (10 s of real host speech)
   6 evaluate  base vs trained on held-out questions (speaker similarity, word error rate)
+  7 report    voice_models/<name>/VOICE_REPORT.txt: what it learned from and where it is thin
+After editing pronunciation/<LANG>.txt, --retext redoes the training text (minutes) and retrains t3 only.
+See PRONUNCIATION.md (voice report, voice_trainer.say, pronunciation lists).
 Use it in a pack: "voice": {"engine": "clone:voice_models/<name>/reference.wav",
                             "clone": {"model": "voice_models/<name>"}}
 """
@@ -79,8 +82,13 @@ def export(work, name):
     shutil.copytree(os.path.join(work, "models", "t3_lora"), os.path.join(out, "t3_lora"))
     picks = make_reference(work, out)
     lang = work_lang(work)[0]
+    def steps(p):                # "1500 steps" (0.1.6-beta.2+); None = trained before steps were recorded
+        return int(open(p).read().split()[0]) if os.path.exists(p) else None
     json.dump({"lang": "GBR" if lang == "INE" else lang, "work": work,   # voices.py matches packs on lang
-               "reference_clips": [(it["id"], it["raw_text"]) for it in picks]},
+               "reference_clips": [(it["id"], it["raw_text"]) for it in picks],
+               "s3gen_steps": steps(os.path.join(work, "models", "s3gen.done")),
+               "t3_steps": steps(os.path.join(work, "models", "t3_lora", "t3.done")),
+               "exported": time.strftime("%Y-%m-%d %H:%M")},
               open(os.path.join(out, "info.json"), "w"), indent=1)
     print("exported", out)
     return out
@@ -219,6 +227,8 @@ def main():
                     "one is kept as s3gen_flow.pt.prev")
     ap.add_argument("--retrain-t3", action="store_true", help="train the delivery again (e.g. with more "
                     "--t3-steps), reusing the corpus and voice; the previous one is kept as t3_lora.prev")
+    ap.add_argument("--retext", action="store_true", help="after editing pronunciation/<LANG>.txt: redo the "
+                    "training text (minutes) and retrain the delivery (t3) with it")
     a = ap.parse_args()
     sys.path.insert(0, HERE)
     if a.device != "auto":
@@ -241,8 +251,17 @@ def main():
         return preview(a, w)
     if not os.path.exists(os.path.join(w, "features.done")):
         step("2 features", ["features", "--work", w])
+    if a.retext:                 # pronunciation list or number spelling changed: only t3 reads the text
+        step("2 training text", ["features", "--work", w, "--retext"])
+        a.retrain_t3 = True
     m = os.path.join(w, "models")
     flow = os.path.join(m, "s3gen_flow.pt")
+    lora = os.path.join(m, "t3_lora")
+    # a retrain that was interrupted has a resume file: running the same command again carries it on
+    for flag, resume in (("retrain_s3gen", os.path.join(m, "s3gen_resume.pt")), ("retrain_t3", os.path.join(lora, "resume.pt"))):
+        if getattr(a, flag) and os.path.exists(resume):
+            print("--%s: carrying on the unfinished run (%s). Delete that file to start over." % (flag.replace("_", "-"), resume))
+            setattr(a, flag, False)
     if a.retrain_s3gen:
         if os.path.exists(flow):
             os.replace(flow, flow + ".prev")
@@ -251,7 +270,6 @@ def main():
                 os.remove(os.path.join(m, f))
     run_stage("3 s3gen", stage_state(os.path.exists(flow), os.path.join(m, "s3gen.done"), os.path.join(m, "s3gen_resume.pt")),
               ["train_s3gen", "--work", w, "--steps", str(a.s3gen_steps)], "--retrain-s3gen")
-    lora = os.path.join(m, "t3_lora")
     if a.retrain_t3 and os.path.isdir(lora):
         shutil.rmtree(lora + ".prev", ignore_errors=True)
         os.rename(lora, lora + ".prev")
@@ -262,6 +280,7 @@ def main():
     ref = os.path.join(out, "reference.wav")
     step("6 evaluate (base)", ["evaluate", "--work", w, "--ref", ref, "--label", "base"])
     step("6 evaluate (trained)", ["evaluate", "--work", w, "--ref", ref, "--model", out, "--label", "trained"])
+    step("7 voice report", ["report", "--voice", out])
 
 
 if __name__ == "__main__":

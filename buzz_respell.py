@@ -156,9 +156,15 @@ def respell(text: str, iso: str) -> str:
 
 
 def prepare(text: str, iso: str) -> tuple[str, str]:
-    if iso in RESPELL:           # digits would otherwise be read as Polish numbers
-        import buzz_numbers
+    """Text exactly as the voice model is given it (generation AND training use this): the user's
+    pronunciation list (words), numbers spelled out, letter rules, then Czech/Croatian respelling."""
+    import buzz_numbers
+    import buzz_pronounce
+    rules = buzz_pronounce.rules(iso)
+    text = rules.apply_words(unicodedata.normalize("NFC", text))
+    if rules.numbers_on(iso):    # Czech/Croatian digits would otherwise be read as Polish numbers
         text = buzz_numbers.spell_numbers(text, iso)
+    text = rules.apply_letters(text)
     return respell(text, iso), RESPELL.get(iso, iso)
 
 

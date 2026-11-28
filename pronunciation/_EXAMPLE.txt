@@ -1,0 +1,33 @@
+# Pronunciation list - how to use it
+# ===================================
+# Copy this file and rename the copy to your pack language code, for example GRC.txt (Greek),
+# ESP.txt (Spanish), CRO.txt (Croatian), GBR.txt (English). That copy is yours: toolkit updates
+# never overwrite it. In Buzz Pack Studio, "Pronunciation" next to a host voice does this for you.
+#
+# Save the file as UTF-8 (Notepad does by default). Anything after # is a note and is ignored.
+# Changes apply to the next line the voice reads - no restart, no retraining.
+#
+# To hear a word after editing (from the toolkit folder):
+#     tools\clone_venv\Scripts\python.exe -m voice_trainer.say --lang GRC "your word"
+# Add --real to also get clips of the real host saying it, if the disc has any.
+#
+# --- numbers ------------------------------------------------------------------------------
+# numbers = words   spells 2024 out in full before it is read (on by default for Greek, Czech
+#                   and Croatian)
+# numbers = digits  leaves numbers as they are
+#numbers = words
+#
+# --- [words] ------------------------------------------------------------------------------
+# A whole word or phrase = what the voice should read instead. Capitals don't matter, and a
+# capital first letter is kept. Use it for a word the voice says wrongly: move the accent to the
+# syllable you want, or spell it the way it sounds.
+[words]
+#2024 = δύο χιλιάδες είκοσι τέσσερα
+#Mallorca = Majorka
+#
+# --- [letters] ----------------------------------------------------------------------------
+# A letter or group of letters = what to use instead, everywhere it appears inside a word.
+# Stronger than [words]: try a [words] line first, and use this only when a letter is wrong in
+# every word.
+[letters]
+#ë = e
